@@ -6,6 +6,8 @@
 #define MODELS_DIR "Z:/PROJECT/Topl/master/assets/models/"
 #define RESOURCE_DIR "Z:/PROJECT/Topl/master/assets/res/"
 #define AUDIO_DIR "Z:/PROJECT/Topl/master/assets/audio/"
+#define ICONS_DIR "Z:/PROJECT/Topl/master/assets/icons/"
+#define RASTERON_ICONS_DIR "Z:/PROJECT/Topl/master/Rasteron/assets/icons/"
 #define SHADERS_DIR "Z:/PROJECT/Topl/master/shaders/"
 
 #define TRUE 1

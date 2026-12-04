@@ -67,12 +67,12 @@ namespace DX11 {
 
 		D3D11_SAMPLER_DESC samplerDesc;
 		ZeroMemory(&samplerDesc, sizeof(samplerDesc));
-		samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
+		samplerDesc.Filter = D3D11_FILTER_ANISOTROPIC; // matches the filtered and mipmapped sampling of the OpenGL backend
 		samplerDesc.AddressU = texMode;
 		samplerDesc.AddressV = texMode;
 		samplerDesc.AddressW = texMode;
 		samplerDesc.MipLODBias = 0.0f;
-		samplerDesc.MaxAnisotropy = 1;
+		samplerDesc.MaxAnisotropy = 8;
 		samplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
 		samplerDesc.MinLOD = 0;
 		samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
@@ -452,7 +452,7 @@ void Topl_Renderer_DX11::attachTexAt(const Topl_Sampler_2D* image, unsigned rend
 	ZeroMemory(&texDesc, sizeof(texDesc));
     texDesc.Width = image->getImage()->height; // inverse
     texDesc.Height = image->getImage()->width; // inverse
-	texDesc.MipLevels = 1;
+	texDesc.MipLevels = 0; // full mip chain, filled by GenerateMips below
 	texDesc.ArraySize = 1;
 	texDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 	texDesc.SampleDesc.Count = 1;
@@ -460,7 +460,7 @@ void Topl_Renderer_DX11::attachTexAt(const Topl_Sampler_2D* image, unsigned rend
 	texDesc.Usage = D3D11_USAGE_DEFAULT;
 	texDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
 	texDesc.CPUAccessFlags = 0;
-	// texDesc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+	texDesc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
 
 	D3D11_SUBRESOURCE_DATA texData;
     texData.pSysMem = image->getImage()->data;
@@ -468,7 +468,7 @@ void Topl_Renderer_DX11::attachTexAt(const Topl_Sampler_2D* image, unsigned rend
 	texData.SysMemSlicePitch = 0;
 
 	ID3D11Texture2D* texture;
-	result = _device->CreateTexture2D(&texDesc, &texData, &texture);
+	result = _device->CreateTexture2D(&texDesc, NULL, &texture); // initial data cannot cover every mip level, uploaded below
 
 	D3D11_SHADER_RESOURCE_VIEW_DESC resourceDesc;
 	ZeroMemory(&resourceDesc, sizeof(resourceDesc));
@@ -480,6 +480,7 @@ void Topl_Renderer_DX11::attachTexAt(const Topl_Sampler_2D* image, unsigned rend
 	_device->CreateShaderResourceView(texture, &resourceDesc, &resource);
     _deviceCtx->UpdateSubresource(texture, 0, 0, image->getImage()->data, texData.SysMemPitch, 0);
 	_deviceCtx->GenerateMips(resource);
+	texture->Release(); // the resource view keeps the texture alive
 
 	for(std::vector<DX11::Texture>::iterator tex = _textures.begin(); tex != _textures.end(); tex++)
 		if (tex->renderID == renderID && tex->binding == binding && tex->format == TEX_2D) { // multi-texture subsitution
@@ -491,8 +492,6 @@ void Topl_Renderer_DX11::attachTexAt(const Topl_Sampler_2D* image, unsigned rend
 
 
     _textures.push_back(DX11::Texture(renderID, (unsigned short)binding, TEX_2D, image->mode, sampler, resource)); // multi-texture addition
-
-	texture->Release();
 }
 
 void Topl_Renderer_DX11::attachTex3D(const Topl_Sampler_3D* volumeTex, unsigned renderID) {

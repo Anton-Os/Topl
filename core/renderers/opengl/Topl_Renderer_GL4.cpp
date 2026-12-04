@@ -54,8 +54,17 @@ namespace GL4 {
 			glTexParameteri(type, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 			break;
 		}
-		glTexParameteri(type, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(type, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); // trilinear, every texture gets mipmaps when attached
 		glTexParameteri(type, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+#if defined(GL_TEXTURE_MAX_ANISOTROPY_EXT) && !defined(__ANDROID__)
+		static float maxAnisotropy = -1.0F;
+		if(maxAnisotropy < 0.0F){ // queried once, stays at 1 when the extension is missing
+			maxAnisotropy = 1.0F;
+			if(glewIsSupported("GL_EXT_texture_filter_anisotropic") || glewIsSupported("GL_ARB_texture_filter_anisotropic"))
+				glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maxAnisotropy);
+		}
+		if(maxAnisotropy > 1.0F) glTexParameterf(type, GL_TEXTURE_MAX_ANISOTROPY_EXT, (maxAnisotropy < 8.0F)? maxAnisotropy : 8.0F); // stretched panes stay sharp
+#endif
 	}
 }
 

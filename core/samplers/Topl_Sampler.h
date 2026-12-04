@@ -94,6 +94,7 @@ struct Topl_Sampler_Array : public Topl_Sampler_2D {
 #else
     Topl_Sampler_Array() : Topl_Sampler_2D(){ queue = RASTERON_QUEUE_ALLOC("arrayTex", RASTERON_SIZE(SAMPLER_HEIGHT, SAMPLER_WIDTH), 8); }
     Topl_Sampler_Array(unsigned short count) : Topl_Sampler_2D(){ queue = RASTERON_QUEUE_ALLOC("arrayTex", RASTERON_SIZE(SAMPLER_HEIGHT, SAMPLER_WIDTH), count); }
+    Topl_Sampler_Array(Rasteron_Queue* q) : Topl_Sampler_2D(){ queue = q; } // takes over a queue, nullptr when a subclass makes its own
 
 	Rasteron_Image* getImage() const {
 		RASTERON_DEALLOC(image);

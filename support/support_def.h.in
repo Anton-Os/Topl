@@ -6,6 +6,8 @@
 #define MODELS_DIR "${ASSETS_DIR}models/"
 #define RESOURCE_DIR "${ASSETS_DIR}res/"
 #define AUDIO_DIR "${ASSETS_DIR}audio/"
+#define ICONS_DIR "${ASSETS_DIR}icons/"
+#define RASTERON_ICONS_DIR "${CMAKE_SOURCE_DIR}/Rasteron/assets/icons/"
 #define SHADERS_DIR "${SHADERS_DIR}"
 
 #define TRUE 1

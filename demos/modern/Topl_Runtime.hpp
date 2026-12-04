@@ -36,6 +36,10 @@
 #define RUNTIME_TRACKS 9
 #define RUNTIME_TIMELINE_LENGTH 60.0 // seconds covered by the timeline slider
 #define RUNTIME_TIMELINE_STEPS 60 // slider positions
+#define RUNTIME_TIMELINE_TICKS 6 // sections marked on the timeline
+#define RUNTIME_PRESS_FLASH 0.18 // seconds a pressed button stays lit
+#define RUNTIME_ROW_WIDTH (1.5F * 0.66F) // size of the horizontal panes in screen space
+#define RUNTIME_ROW_HEIGHT (0.15F * 0.75F)
 #define RUNTIME_AUDIO_WINDOW 2048 // samples analyzed per frame
 
 enum MODERN_Pipeline {
@@ -146,6 +150,7 @@ public:
 	bool sample(double time, Runtime_FPSCamera* camera) const; // moves the camera along the recorded path
 	void clear(){ _keys.clear(); isPlaying = false; }
 	unsigned getCount() const { return (unsigned)_keys.size(); }
+	double getKeyTime(unsigned index) const { return (index < _keys.size())? _keys[index].time : 0.0; }
 
 	bool isPlaying = false;
 private:
@@ -230,6 +235,8 @@ struct Runtime_Edit {
 
 #ifdef TOPL_ENABLE_TEXTURES
 // Menu panes built from legacy billboards, each pane lives in its own scene so refreshing one pane stays cheap
+// Every button has its own icon chosen by pane: geometry on the left, textures on the right, camera and object properties
+// on the top and sequence settings on the bottom. Icons are looked up in Topl's assets/icons first, then Rasteron's icons
 
 struct Runtime_Overlays {
 	Runtime_Overlays();
@@ -237,6 +244,9 @@ struct Runtime_Overlays {
 
 	Geo_Billboard* getBoard(RUNTIME_Pane pane){ return boards[pane]; }
 	bool isReversed(RUNTIME_Pane pane) const { return pane == PANE_Camera || pane == PANE_Object || pane == PANE_Media; } // rows count right to left
+	unsigned short getCell(RUNTIME_Pane pane, unsigned item) const { return (isReversed(pane))? RUNTIME_PANE_ITEMS - 1 - item : item; } // also maps cells to items
+	static std::string getIconName(RUNTIME_Pane pane, unsigned item, bool isAlt = false); // alternate icons show a toggled state
+	static std::string getIconPath(const std::string& iconName);
 
 	Topl_Camera camera; // identity camera keeps the panes in screen space
 	Topl_Scene scenes[PANE_COUNT] = { Topl_Scene(&camera), Topl_Scene(&camera), Topl_Scene(&camera), Topl_Scene(&camera), Topl_Scene(&camera), Topl_Scene(&camera) };
@@ -248,9 +258,17 @@ struct Runtime_Overlays {
 	Geo_Paneboard timeline = Geo_Paneboard("runtime_timeline", &scenes[PANE_Timeline]);
 	Geo_Billboard* boards[PANE_COUNT] = { &cameraRow, &objectRow, &meshList, &textureList, &mediaRow, &timeline };
 
-	Topl_Sampler_Button* buttons[PANE_Timeline][RUNTIME_PANE_ITEMS]; // numbered buttons for every pane except the timeline
-	Topl_Sampler_Slider timeSlider = Topl_Sampler_Slider(MENU_XL, RUNTIME_TIMELINE_STEPS);
+	Topl_UI_Style style;
+	Topl_Sampler_Button* buttons[PANE_Timeline][RUNTIME_PANE_ITEMS] = {}; // indexed by item, every pane except the timeline
+	Topl_Sampler_Button* altButtons[PANE_Timeline][RUNTIME_PANE_ITEMS] = {}; // toggled icons, null when an item has none
+	unsigned char states[PANE_Timeline][RUNTIME_PANE_ITEMS] = {}; // MENU_ItemState shown by each button
+	bool isAltShown[PANE_Timeline][RUNTIME_PANE_ITEMS] = {};
+	double flashes[PANE_Timeline][RUNTIME_PANE_ITEMS] = {}; // seconds left on a pressed highlight
+	bool isDrawn = false; // false until the first refresh
+
 	int sliderStep = -1;
+	unsigned sliderKeys = 0;
+	float sliderAspect = 0.0F;
 };
 #endif
 
@@ -355,10 +373,14 @@ private:
 	void pickWorld();
 #ifdef TOPL_ENABLE_TEXTURES
 	void createOverlays();
-	void renderOverlays();
+	void renderOverlays(double frameSecs);
 	bool pickOverlays(); // true when a pane was clicked
 	void scrubTimeline();
 	void pressPane(RUNTIME_Pane pane, unsigned short cell);
+	void refreshPanes(double frameSecs); // button states follow the runtime, only changed panes are uploaded again
+	void refreshTimeline();
+	unsigned char getItemState(RUNTIME_Pane pane, unsigned item, bool* isAlt) const;
+	int getCommonEdit(int Runtime_Edit::*field) const; // value shared by every target, -2 when they differ
 	void genTexture(unsigned index);
 #endif
 

@@ -370,23 +370,81 @@ const char* Runtime_MeshLibrary::getName(unsigned index){
 #ifdef TOPL_ENABLE_TEXTURES
 // Overlays
 
+#ifndef ICONS_DIR // set by support_def.h, these fallbacks cover an older generated header
+	#define ICONS_DIR IMAGES_DIR "../icons/"
+#endif
+#ifndef RASTERON_ICONS_DIR
+	#define RASTERON_ICONS_DIR IMAGES_DIR "../../Rasteron/assets/icons/"
+#endif
+
+// Icons for each item of a pane, in the same order as the item names above
+static const char* cameraIcons[RUNTIME_PANE_ITEMS] = { // top row, camera and global properties
+	"fov-narrow", "fov-wide", "zoom-in", "zoom-out", "space-rocket-flying", "snail", "rabbit-running", "weather-cloud-sun-wind", "camera-settings-rotate"
+};
+static const char* objectIcons[RUNTIME_PANE_ITEMS] = { // second top row, properties of the selected object
+	"resize-shrink", "resize-expand", "arrow-up", "arrow-down", "rotate-forward", "color-palette", "diamond-shine", "rotate-back", "focus-close"
+};
+static const char* meshIcons[RUNTIME_MESHES] = { // left column, geometry
+	"orb", "shape-cube", "torus", "shape-rhomboid", "shape-cylinder", "prism-triangle", "shape-triangle", "shape-pyramid", "shape-peg-top"
+};
+static const char* textureIcons[RUNTIME_TEXTURES] = { // right column, textures
+	"texture-none", "texture-checker", "texture-stripes", "texture-gradient", "texture-noise", "texture-octaves", "texture-tiles", "picture-landscape", "board-game-dice-1"
+};
+static const char* mediaIcons[RUNTIME_PANE_ITEMS] = { // bottom row, playback and sequence settings
+	"controls-previous", "controls-pause", "controls-rewind", "controls-forward", "controls-camera-record", "controls-movie-play", "garbage-bin", "music-note-1", "volume-control-mute"
+};
+
+std::string Runtime_Overlays::getIconName(RUNTIME_Pane pane, unsigned item, bool isAlt){
+	item %= RUNTIME_PANE_ITEMS;
+	if(isAlt){ // icons for the toggled side of a switch, empty when the item has none
+		if(pane == PANE_Camera && item == 4) return "walking"; // walking instead of flying
+		if(pane == PANE_Media && item == 1) return "controls-play"; // time is paused
+		if(pane == PANE_Media && item == 5) return "controls-movie-stop"; // camera sequence is playing
+		return "";
+	}
+
+	switch(pane){
+		case PANE_Camera: return cameraIcons[item]; // top
+		case PANE_Object: return objectIcons[item]; // top, second row
+		case PANE_Meshes: return meshIcons[item]; // left
+		case PANE_Textures: return textureIcons[item]; // right
+		case PANE_Media: return mediaIcons[item]; // bottom
+		default: return "";
+	}
+}
+
+std::string Runtime_Overlays::getIconPath(const std::string& iconName){
+	std::string toplPath = std::string(ICONS_DIR) + iconName + ".png"; // engine icons first so they can replace Rasteron's
+	FILE* iconFile = fopen(toplPath.c_str(), "rb");
+	if(iconFile != NULL){
+		fclose(iconFile);
+		return toplPath;
+	}
+	return std::string(RASTERON_ICONS_DIR) + iconName + ".png";
+}
+
 Runtime_Overlays::Runtime_Overlays(){
 	for(unsigned p = 0; p < PANE_Timeline; p++)
 		for(unsigned b = 0; b < RUNTIME_PANE_ITEMS; b++){
-			std::string iconName = "paginate-filter-" + std::to_string(b + 1);
-			buttons[p][b] = new Topl_Sampler_Button(&iconName[0]);
+			std::string iconName = getIconName((RUNTIME_Pane)p, b);
+			buttons[p][b] = new Topl_Sampler_Button(getIconPath(iconName), style);
+
+			std::string altName = getIconName((RUNTIME_Pane)p, b, true);
+			if(!altName.empty()) altButtons[p][b] = new Topl_Sampler_Button(getIconPath(altName), style);
 		}
 
-	// rows read left to right and columns top to bottom, so the numbers match the legacy demos
+	// rows read left to right and columns top to bottom, so the order matches the legacy demos
 	for(unsigned p = 0; p < PANE_Timeline; p++)
-		for(unsigned b = 0; b < RUNTIME_PANE_ITEMS; b++)
-			boards[p]->overlay(b, buttons[p][(isReversed((RUNTIME_Pane)p))? RUNTIME_PANE_ITEMS - 1 - b : b]);
-	timeline.overlay(0, &timeSlider);
+		for(unsigned short c = 0; c < RUNTIME_PANE_ITEMS; c++)
+			boards[p]->overlay(c, buttons[p][getCell((RUNTIME_Pane)p, c)]);
 }
 
 Runtime_Overlays::~Runtime_Overlays(){
 	for(unsigned p = 0; p < PANE_Timeline; p++)
-		for(unsigned b = 0; b < RUNTIME_PANE_ITEMS; b++) delete buttons[p][b];
+		for(unsigned b = 0; b < RUNTIME_PANE_ITEMS; b++){
+			delete buttons[p][b];
+			if(altButtons[p][b] != nullptr) delete altButtons[p][b];
+		}
 }
 #endif
 
@@ -813,38 +871,138 @@ void Topl_Runtime::pickWorld(){
 #ifdef TOPL_ENABLE_TEXTURES
 void Topl_Runtime::createOverlays(){
 	Runtime_Overlays& o = _overlays;
-	o.cameraRow.scale({ 1.5F * 0.66F, 0.15F * 0.75F, 1.0F });
+	o.cameraRow.scale({ RUNTIME_ROW_WIDTH, RUNTIME_ROW_HEIGHT, 1.0F });
 	o.cameraRow.shift({ 0.0F, 0.97F, 0.0F });
-	o.objectRow.scale({ 1.5F * 0.66F, 0.15F * 0.75F, 1.0F });
+	o.objectRow.scale({ RUNTIME_ROW_WIDTH, RUNTIME_ROW_HEIGHT, 1.0F });
 	o.objectRow.shift({ 0.0F, 0.9F, 0.0F });
 	o.meshList.scale({ 0.12F * 0.75F, 1.15F * 0.75F, 1.0F });
 	o.meshList.shift({ -0.975F, 0.0F, 0.0F });
 	o.textureList.scale({ 0.12F * 0.75F, 1.15F * 0.75F, 1.0F });
 	o.textureList.shift({ 0.975F, 0.0F, 0.0F });
-	o.mediaRow.scale({ 1.5F * 0.66F, 0.15F * 0.75F, 1.0F });
+	o.mediaRow.scale({ RUNTIME_ROW_WIDTH, RUNTIME_ROW_HEIGHT, 1.0F });
 	o.mediaRow.shift({ 0.0F, -0.9F, 0.0F });
-	o.timeline.scale({ 1.5F * 0.66F, 0.15F * 0.75F, 1.0F });
+	o.timeline.scale({ RUNTIME_ROW_WIDTH, RUNTIME_ROW_HEIGHT, 1.0F });
 	o.timeline.shift({ 0.0F, -0.97F, 0.0F });
 
-	Topl_Factory::switchPipeline(_renderer, _texPipeline);
+	Rasteron_Image* panelImg = genUI_panel(o.style);
 	for(unsigned p = 0; p < PANE_COUNT; p++){
 		Geo_Billboard* board = o.boards[p];
 		board->getGeoActor(board->getActorCount() - 1)->updateSize({ 0.01F, 0.01F, 0.0F }); // border around the panes
+		board->getImgRoot()->setImage(panelImg); // flat panel behind the tiles instead of the legacy gradient
+		for(unsigned short c = 0; c < board->getActorCount(); c++) board->getImgAt(c)->mode = TEX_Clamp; // no bleeding across edges when filtered
+	}
+	RASTERON_DEALLOC(panelImg);
+	refreshPanes(0.0);
+	refreshTimeline();
+
+	Topl_Factory::switchPipeline(_renderer, _texPipeline);
+	for(unsigned p = 0; p < PANE_COUNT; p++){
 		_renderer->buildScene(&o.scenes[p]);
 		_renderer->texturizeScene(&o.scenes[p]);
 	}
 	Topl_Factory::switchPipeline(_renderer, _pipelines[MODERN_Lighting]);
 }
 
-void Topl_Runtime::renderOverlays(){
+int Topl_Runtime::getCommonEdit(int Runtime_Edit::*field) const {
+	int value = -2;
+	for(auto e = _editables.begin(); e != _editables.end(); e++){
+		if(_selected != nullptr && e->first != _selected) continue;
+		auto entry = _edits.find(e->first);
+		int editValue = (entry != _edits.end())? entry->second.*field : -1;
+		if(value == -2) value = editValue;
+		else if(value != editValue) return -2;
+	}
+	return value;
+}
+
+unsigned char Topl_Runtime::getItemState(RUNTIME_Pane pane, unsigned item, bool* isAlt) const {
+	*isAlt = false;
+	const float epsilon = 0.001F;
+	bool isEditable = !_editables.empty();
+
+	switch(pane){
+	case PANE_Camera: // limits reached show as disabled
+		if(item == 4) *isAlt = !fps.isFlying;
+		if((item == 0 && fov <= 0.4F) || (item == 1 && fov >= 1.9F)) return MENU_Off;
+		if((item == 2 && fps.zoom >= 6.0F - epsilon) || (item == 3 && fps.zoom <= 0.25F + epsilon)) return MENU_Off;
+		if((item == 5 && fps.moveSpeed <= 0.5F + epsilon) || (item == 6 && fps.moveSpeed >= 60.0F - epsilon)) return MENU_Off;
+		return MENU_None;
+	case PANE_Object:
+		if(!isEditable || (item == 6 && !isMaterialEditable()) || (item == 8 && _selected == nullptr)) return MENU_Off;
+		if(item == 4 && _selected != nullptr){
+			auto entry = _edits.find(_selected);
+			if(entry != _edits.end() && entry->second.isSpinning) return MENU_On;
+		}
+		return MENU_None;
+	case PANE_Meshes: // the mesh and texture the targets share stay lit
+		if(!isEditable) return MENU_Off;
+		return (getCommonEdit(&Runtime_Edit::mesh) == (int)item)? MENU_On : MENU_None;
+	case PANE_Textures:
+		if(!isEditable) return MENU_Off;
+		return (getCommonEdit(&Runtime_Edit::texture) == (int)item)? MENU_On : MENU_None;
+	case PANE_Media:
+		if(item == 1) *isAlt = isPaused;
+		if(item == 5) *isAlt = sequence.isPlaying;
+		if((item == 2 && timeScale <= 0.125) || (item == 3 && timeScale >= 8.0)) return MENU_Off;
+		if((item == 5 || item == 6) && sequence.getCount() == 0) return MENU_Off;
+		if((item == 7 || item == 8) && !audio.isAvailable()) return MENU_Off;
+		if(item == 8 && !audio.isPlaying()) return MENU_Off;
+		if((item == 5 && sequence.isPlaying) || (item == 7 && audio.isPlaying())) return MENU_On;
+		return MENU_None;
+	default: return MENU_None;
+	}
+}
+
+void Topl_Runtime::refreshPanes(double frameSecs){
+	Runtime_Overlays& o = _overlays;
+	for(unsigned p = 0; p < PANE_Timeline; p++){
+		bool isChanged = false;
+		for(unsigned i = 0; i < RUNTIME_PANE_ITEMS; i++){
+			bool isAlt = false;
+			unsigned char state = getItemState((RUNTIME_Pane)p, i, &isAlt);
+			if(o.flashes[p][i] > 0.0){ // pressed buttons light up briefly
+				o.flashes[p][i] -= frameSecs;
+				if(o.flashes[p][i] > 0.0 || frameSecs == 0.0) state = MENU_Pre;
+			}
+			isAlt = isAlt && o.altButtons[p][i] != nullptr;
+			if(o.isDrawn && state == o.states[p][i] && isAlt == o.isAltShown[p][i]) continue;
+
+			Topl_Sampler_Button* button = (isAlt)? o.altButtons[p][i] : o.buttons[p][i];
+			button->setState(state);
+			o.boards[p]->getImgAt(o.getCell((RUNTIME_Pane)p, i))->setImage(button->stateImg.getImage());
+			o.states[p][i] = state;
+			o.isAltShown[p][i] = isAlt;
+			isChanged = true;
+		}
+		if(isChanged && o.isDrawn) _renderer->texturizeScene(&o.scenes[p]); // the first refresh is uploaded by createOverlays
+	}
+	o.isDrawn = true;
+}
+
+void Topl_Runtime::refreshTimeline(){
+	Runtime_Overlays& o = _overlays;
+	unsigned step = (unsigned)(getTimelineTime() / RUNTIME_TIMELINE_LENGTH * RUNTIME_TIMELINE_STEPS);
+	float aspect = (RUNTIME_ROW_WIDTH / RUNTIME_ROW_HEIGHT) * input.getAspect(); // the pane is stretched by the window too
+	if((int)step == o.sliderStep && sequence.getCount() == o.sliderKeys && fabs(aspect - o.sliderAspect) < 0.05F) return; // changes once per step
+
+	bool isFirst = o.sliderStep < 0;
+	o.sliderStep = (int)step;
+	o.sliderKeys = sequence.getCount();
+	o.sliderAspect = aspect;
+
+	std::vector<float> markers; // recorded camera keys
+	for(unsigned k = 0; k < sequence.getCount(); k++) markers.push_back((float)(sequence.getKeyTime(k) / RUNTIME_TIMELINE_LENGTH));
+	Rasteron_Image* timelineImg = genUI_timeline(aspect, (float)step / (RUNTIME_TIMELINE_STEPS - 1), markers, RUNTIME_TIMELINE_TICKS, o.style);
+	o.timeline.getImgAt(0)->setImage(timelineImg);
+	RASTERON_DEALLOC(timelineImg);
+	if(!isFirst) _renderer->texturizeScene(&o.scenes[PANE_Timeline]);
+}
+
+void Topl_Runtime::renderOverlays(double frameSecs){
 	if(_texPipeline == nullptr) return;
 
-	unsigned step = (unsigned)(getTimelineTime() / RUNTIME_TIMELINE_LENGTH * RUNTIME_TIMELINE_STEPS);
-	if((int)step != _overlays.sliderStep){ // the slider image only changes once per step
-		_overlays.sliderStep = (int)step;
-		_overlays.timeline.setState(0, (double)step / (RUNTIME_TIMELINE_STEPS - 1), 0.0);
-		_renderer->texturizeScene(&_overlays.scenes[PANE_Timeline]);
-	}
+	refreshPanes(frameSecs);
+	refreshTimeline();
 
 	Topl_Factory::switchPipeline(_renderer, _texPipeline);
 	_texVShader.setMode(TEX_BASE);
@@ -893,7 +1051,9 @@ void Topl_Runtime::scrubTimeline(){ // reads the cursor position inside the slid
 	_renderer->clear();
 
 	double x = ((color & 0xFF0000) >> 16) / 255.0;
-	elapsed = x * RUNTIME_TIMELINE_LENGTH;
+	float aspect = (_overlays.sliderAspect > 1.0F)? _overlays.sliderAspect : RUNTIME_ROW_WIDTH / RUNTIME_ROW_HEIGHT;
+	elapsed = toplUI_timelineProgress(aspect, (float)x) * RUNTIME_TIMELINE_LENGTH; // the track is inset from the pane ends
+	if(elapsed >= RUNTIME_TIMELINE_LENGTH) elapsed = RUNTIME_TIMELINE_LENGTH - 0.001; // the end would wrap to the start
 }
 
 void Topl_Runtime::pressPane(RUNTIME_Pane pane, unsigned short cell){
@@ -903,9 +1063,8 @@ void Topl_Runtime::pressPane(RUNTIME_Pane pane, unsigned short cell){
 		return;
 	}
 
-	unsigned index = (_overlays.isReversed(pane))? RUNTIME_PANE_ITEMS - 1 - cell : cell;
-	_overlays.boards[pane]->setState(cell, true); // highlights the pressed button
-	_renderer->texturizeScene(&_overlays.scenes[pane]);
+	unsigned index = _overlays.getCell(pane, cell); // cells and items map both ways
+	_overlays.flashes[pane][index] = RUNTIME_PRESS_FLASH; // shown by the next refresh
 
 	switch(pane){
 		case PANE_Camera: onCameraItem(index); break;
@@ -1018,7 +1177,7 @@ void Topl_Runtime::run(){
 		_renderer->clear();
 		loop(frameSecs);
 #ifdef TOPL_ENABLE_TEXTURES
-		if(isOverlays) renderOverlays();
+		if(isOverlays) renderOverlays(frameSecs);
 #endif
 		_renderer->present();
 	}

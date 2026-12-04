@@ -22,11 +22,11 @@ void Penscape_Demo::createBrushes() {
             /* hexMeshBrushes[a % 3]->shift(getStepTransform(PENSCAPE_SHIFT)); // { 0.0F, 0.0F, PENSCAPE_SHIFT});
             hexMeshBrushes[a % 3]->rotate(getTurnTransform(PENSCAPE_ROT));
             hexMeshes[a % 3]->extend(*hexMeshBrushes[a % 3]); 
-            hexMeshes[a % 3]->setInstances({ PENSCAPE_MESH_INSTANCES });*/
+            wdshexMeshes[a % 3]->setInstances({ PENSCAPE_MESH_INSTANCES });*/
             circleMeshBrushes[a % 3]->shift(getStepTransform(PENSCAPE_SHIFT)); // { 0.0F, 0.0F, PENSCAPE_SHIFT});
             circleMeshBrushes[a % 3]->rotate(getTurnTransform(PENSCAPE_ROT));
             circleMeshes[a % 3]->extend(*circleMeshBrushes[a % 3]);
-            // circleMeshes[a % 3]->setInstances({ PENSCAPE_MESH_INSTANCES });
+            // circleMeshes[a % 3]->setInstances({ PENSCAPE_MESH_INSTANCES sa
         }
 }
 
