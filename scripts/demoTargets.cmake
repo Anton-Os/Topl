@@ -19,7 +19,8 @@ list(APPEND demo_targets Hello) # Sandbox Molecular Meshform Penscape Kaleidosco
 list(APPEND demo_targets Molecular Meshform Penscape Kaleidoscope Animatrix Genesis Traversal Cubegate)
 
 foreach(target IN ITEMS ${demo_targets})
-    target_include_directories(${target} PRIVATE core support geometry shaders demos demos/legacy ${CMAKE_SOURCE_DIR})
+    target_include_directories(${target} PRIVATE core support shaders demos demos/legacy ${CMAKE_SOURCE_DIR})
+    topl_use_geometron(${target})
     target_link_libraries(${target} PRIVATE CORELIB LRTLIB)
     if(WIN32) # adding resource file to demos
         target_include_directories(${target} PRIVATE "${RESOURCE_DIR}")
@@ -53,7 +54,8 @@ add_executable(Planetos demos/modern/planetos/Planetos.cpp demos/modern/planetos
 list(APPEND modern_demo_targets Visualizer Spacetime Audiovisual Ragdolls Audiostream Fractile Planetos) #Torspin
 
 foreach(target IN ITEMS ${modern_demo_targets})
-    target_include_directories(${target} PRIVATE core support geometry shaders demos demos/modern ${CMAKE_SOURCE_DIR})
+    target_include_directories(${target} PRIVATE core support shaders demos demos/modern ${CMAKE_SOURCE_DIR})
+    topl_use_geometron(${target})
     target_link_libraries(${target} PRIVATE MRTLIB)
     set_target_properties(${target} PROPERTIES CXX_STANDARD 14 CXX_STANDARD_REQUIRED ON)
     if(WIN32) # adding resource file to demos
@@ -64,4 +66,4 @@ foreach(target IN ITEMS ${modern_demo_targets})
     if(SUPPORT_TEXTURES AND Rasteron_FOUND)
         target_link_libraries(${target} PUBLIC Rasteron)
     endif()
-endforeach() # audio support reaches every modern demo through MRTLIB
+endforeach() # Soundscape reaches every modern demo through MRTLIB

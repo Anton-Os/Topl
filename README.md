@@ -17,11 +17,12 @@ I aim to keep external dependencies to a bare minimum with this project:
 ### Project Structure:
 
 1. **core/** contains main engine components
-2. **geometry/** contains functionality used to generate constructs and meshes
+2. **Geometron** submodule for generating meshes, constructs and forms, loading 3D models, and the vector, matrix and physics types
 3. **support/** contains helper modules for working with files, timing, maths, media, and OS-specific features
 4. **Rasteron** submodule for texture functionality and overlayed UI support
 5. **Droidl** submodule for porting the engine to the Android platform
-6. **demos/** contain demos showcasing the runtime functionality
-7. **shaders/** contains pre-built pipeline and shader code 
-8. **assets/** contains fonts, images, models, and other resources
-9. **scripts/** contains build scripts used in the project
+6. **Soundscape** submodule for audio playback, capture and analysis used by the modern demos
+7. **demos/** contain demos showcasing the runtime functionality
+8. **shaders/** contains pre-built pipeline and shader code 
+9. **assets/** contains fonts, images, models, and other resources
+10. **scripts/** contains build scripts used in the project

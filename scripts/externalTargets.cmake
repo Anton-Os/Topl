@@ -53,15 +53,22 @@ else()
     set(Assimp_FOUND FALSE)
 endif()
 
-if(SUPPORT_AUDIO)
+if(SUPPORT_AUDIO) # same commits as the Soundscape submodule, which is compiled against them in internalTargets.cmake
+    find_library(miniaudio_lib NAMES miniaudio PATHS ${CMAKE_INSTALL_PREFIX}/lib)
+    if(NOT miniaudio_lib) # installed there once the miniaudio target builds, so one configure is enough
+        set(miniaudio_lib "${CMAKE_INSTALL_PREFIX}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}miniaudio${CMAKE_STATIC_LIBRARY_SUFFIX}")
+    endif()
+    set(kissfft_src "${EXTERNAL_PROJ_DIR}/kissfft/src/kissfft/kiss_fft.c" "${EXTERNAL_PROJ_DIR}/kissfft/src/kissfft/kiss_fftr.c") # compiled into SDLIB
+
     ExternalProject_Add(miniaudio
         GIT_REPOSITORY "https://github.com/mackron/miniaudio.git"
         GIT_TAG "9634bedb5b5a2ca38c1ee7108a9358a4e233f14d"
 
-        CMAKE_ARGS -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_INSTALL_PREFIX}
+        CMAKE_ARGS -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_INSTALL_PREFIX} -DCMAKE_INSTALL_LIBDIR=lib # lib64 on some distros otherwise
 
         PREFIX ${EXTERNAL_PROJ_DIR}/miniaudio
         INSTALL_DIR ${CMAKE_INSTALL_PREFIX}
+        BUILD_BYPRODUCTS ${miniaudio_lib}
     )
 
     ExternalProject_Add(kissfft
@@ -75,12 +82,12 @@ if(SUPPORT_AUDIO)
         BUILD_COMMAND "" # Manual Build?
         INSTALL_COMMAND "" # Manual Install?
         INSTALL_DIR ${CMAKE_INSTALL_PREFIX}
+        BUILD_BYPRODUCTS ${kissfft_src}
     )
 
     # TODO: Check CUDA for cuFFT support?
 
     set(miniaudio_h "${CMAKE_INSTALL_PREFIX}/include/miniaudio")
-    find_library(miniaudio_lib NAMES miniaudio PATHS ${CMAKE_INSTALL_PREFIX}/lib)
     # find_file(kissfft_header NAMES kiss_fft.h PATHS ${EXTERNAL_PROJ_DIR}/kissfft/src/kissfft ${CMAKE_INSTALL_PREFIX}/include/kissfft)
     # find_file(kissfft_src NAMES kiss_fft.c PATHS ${EXTERNAL_PROJ_DIR}/kissfft/src/kissfft)
 

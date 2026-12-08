@@ -17,7 +17,8 @@ add_library(MRTLIB # Modern Runtime
 list(APPEND runtimes LRTLIB MRTLIB)
 
 foreach(rt IN ITEMS ${runtimes})
-    target_include_directories(${rt} PRIVATE core support geometry shaders demos)
+    target_include_directories(${rt} PRIVATE core support shaders demos)
+    topl_use_geometron(${rt})
     set_target_properties(${rt} PROPERTIES CXX_STANDARD 14 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON) # Topl_Factory.cpp uses generic lambdas
     set_target_properties(${rt} PROPERTIES FOLDER "Runtime Libraries")
     target_link_libraries(${rt} PUBLIC GLEW_lib)
@@ -37,12 +38,16 @@ foreach(rt IN ITEMS ${runtimes})
         target_link_libraries(${rt} PUBLIC Rasteron)
     endif()
 
-    if(SUPPORT_AUDIO) # legacy demos and every modern demo play or capture audio
-        target_include_directories(${rt} PUBLIC ${miniaudio_h})
-        target_link_libraries(${rt} PUBLIC ${miniaudio_lib})
-        target_include_directories(${rt} PUBLIC ${EXTERNAL_PROJ_DIR}/kissfft/src)
-    endif()
 endforeach()
+
+if(SUPPORT_AUDIO) # legacy demos play audio through miniaudio directly
+    target_include_directories(LRTLIB PUBLIC ${miniaudio_h})
+    target_link_libraries(LRTLIB PUBLIC ${miniaudio_lib})
+    target_include_directories(LRTLIB PUBLIC ${EXTERNAL_PROJ_DIR}/kissfft/src)
+endif()
+if(TARGET SDLIB) # modern demos play, capture and analyze audio through Soundscape
+    target_link_libraries(MRTLIB PUBLIC SDLIB)
+endif()
 
 # The modern runtime carries the engine so modern demos only link MRTLIB
 target_include_directories(MRTLIB PRIVATE demos/modern)

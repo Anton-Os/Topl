@@ -18,7 +18,7 @@ install(TARGETS ${installTargets}
 file(GLOB_RECURSE interfaceHeaders 
     ${CMAKE_CURRENT_SOURCE_DIR}/core/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/support/*.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/geometry/*.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Geometron/support/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.h
 )
 

@@ -1,10 +1,11 @@
 #include "Geo_Construct.hpp"
 #include "meshes/Geo_Orboid.hpp"
-#include "meshes/Geo_Freeform.hpp"
+#include "form/Geo_Forms.hpp" // Geo_Freeform from Geometron/plugin
 
 #include "Topl_Demo.hpp"
 
 #define MESHFORM_SIZE 0.5
+#define MESHFORM_FORM_RADIUS (MESHFORM_SIZE * 0.5F) // Geometron forms span -radius to radius, the old freeform lattice spanned half its size each way
 #define MESHFORM_TESS 1
 #define MESHFORM_INDEX 0
 #define MESHFORM_AMOUNT 0.25F
@@ -39,12 +40,12 @@ struct Meshform_Demo : public Topl_Demo {
         { new Geo_DecOrb(MESHFORM_SIZE), new Geo_DecOrb(MESHFORM_SIZE), new Geo_DecOrb(MESHFORM_SIZE) }
     };
     Geo_Freeform* freeforms[4] = {
-        // new Geo_Freeform(ShapeFreeform({ MESHFORM_SIZE, 5, 5, 5 })), new Geo_Freeform(ShapeFreeform({ MESHFORM_SIZE, 10, 10, 10 })),
-        //new Geo_Freeform(ShapeFreeform({ MESHFORM_SIZE, 15, 15, 15 })), new Geo_Freeform(ShapeFreeform({ MESHFORM_SIZE, 20, 20, 20 }))
-        new Geo_Freeform(ShapeFreeform({ MESHFORM_SIZE, 10, 10, 10 }), spawn_randTrigs),
-        new Geo_Freeform(ShapeFreeform({ MESHFORM_SIZE, 10, 10, 20 }), spawn_randTrigs),
-        new Geo_Freeform(ShapeFreeform({ MESHFORM_SIZE, 20, 20, 10 }), spawn_randTrigs),
-        new Geo_Freeform(ShapeFreeform({ MESHFORM_SIZE, 20, 20, 20 }), spawn_randTrigs)
+        // new Geo_Freeform(Form({ MESHFORM_FORM_RADIUS, 5, 5, 5 })), new Geo_Freeform(Form({ MESHFORM_FORM_RADIUS, 10, 10, 10 })),
+        //new Geo_Freeform(Form({ MESHFORM_FORM_RADIUS, 15, 15, 15 })), new Geo_Freeform(Form({ MESHFORM_FORM_RADIUS, 20, 20, 20 }))
+        new Geo_Freeform(Form({ MESHFORM_FORM_RADIUS, 10, 10, 10 }), spawn_randTrigs),
+        new Geo_Freeform(Form({ MESHFORM_FORM_RADIUS, 10, 10, 20 }), spawn_randTrigs),
+        new Geo_Freeform(Form({ MESHFORM_FORM_RADIUS, 20, 20, 10 }), spawn_randTrigs),
+        new Geo_Freeform(Form({ MESHFORM_FORM_RADIUS, 20, 20, 20 }), spawn_randTrigs)
     };
     Geo_Torus* toruses[3] = {
         new Geo_Torus(MESHFORM_SIZE, Shape3D({ MESHFORM_SIZE / 2.0F, 20, 20})),

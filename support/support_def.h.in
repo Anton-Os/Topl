@@ -30,10 +30,11 @@
     // #include <assimp/scene.h>
     // #include <assimp/Importer.hpp>
     // #include <assimp/postprocess.h>
-    #define TOPL_ENABLE_MODELS
+    #define TOPL_ENABLE_MODELS // Geo_Model3D from Geometron/plugin/model, GEO_ENABLE_MODELS stays off so Geo_Puppet3D is left out
 #endif
 #if ${SUPPORT_PHYSICS}
     #define TOPL_ENABLE_PHYSICS
+    #define GEO_ENABLE_PHYSICS // constructs from Geometron carry rigid bodies and joints
 #endif
 /* #if ${SUPPORT_CUDA}
     #define TOPL_ENABLE_CUDA

@@ -1,8 +1,8 @@
 #include "../Topl_Runtime.hpp"
 
-#include "constructs/Geo_Puppet.hpp"
+#include "Geo_Puppet.hpp" // from Geometron/plugin
 
-// Ragdolls: puppets from Geo_Puppet held together by the spring connectors in support/physics.
+// Ragdolls: puppets from Geo_Puppet held together by the spring joints in Geometron/support.
 // 3D puppets are built from engine meshes and tumble around an arena, a marionette hangs from a swinging anchor,
 // and the sprite puppets of the legacy Animatrix demo flop around on a flat 2D lane behind them
 
@@ -56,7 +56,7 @@ private:
 
 	// Marionette
 	Vec3f _anchorPoint = Vec3f({ 0.0F, 6.0F, 4.0F });
-	Phys_Connector _anchorLink;
+	Joint _anchorLink;
 	Geo_Actor _anchorActor;
 	Topl_Scene _propScene = Topl_Scene(&camera);
 

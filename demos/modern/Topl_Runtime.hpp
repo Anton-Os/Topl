@@ -9,7 +9,7 @@
 #include "meshes/Geo_Volume.hpp"
 #include "meshes/Geo_Orboid.hpp"
 #include "meshes/Geo_Cone.hpp"
-#include "constructs/Geo_Billboards.hpp"
+#include "constructs/Geo_Board.hpp"
 
 #include "legacy/color/Color_Shader.hpp" // picking for the menu panes
 #include "legacy/textured/Textured_Shader.hpp" // drawing for the menu panes
@@ -18,7 +18,7 @@
 #include "resource.h" // ids from the window menu bar
 
 #ifdef TOPL_ENABLE_AUDIO
-	#include <miniaudio/miniaudio.h> // Audio Library
+	#include "Soundscape.h" // playback, capture and analysis from the Soundscape submodule
 #endif
 
 // Runtime shared by the modern demos: window, backend, modern pipelines, FPS camera, frame loop and the menu panes
@@ -157,10 +157,13 @@ private:
 	std::vector<Runtime_Keyframe> _keys; // sorted by time
 };
 
-// Audio playback and spectrum analysis with miniaudio, inactive without SUPPORT_AUDIO
+// Audio playback and spectrum analysis with Soundscape, inactive without SUPPORT_AUDIO
 
 class Runtime_Audio {
 public:
+	Runtime_Audio(){}
+	Runtime_Audio(const Runtime_Audio&) = delete; // owns the open track
+	Runtime_Audio& operator=(const Runtime_Audio&) = delete;
 	~Runtime_Audio();
 
 	bool play(unsigned track); // plays one of the test tones in the audio assets
@@ -171,19 +174,15 @@ public:
 	unsigned getTrack() const { return _track; }
 	static const char* getTrackName(unsigned track);
 
+	bool listen(float* samples, unsigned count); // mono samples currently being heard, false without live audio
+	float getSampleRate() const; // of the playing track, 0 without one
 	bool analyze(float* levels, unsigned count, float minFreq, float maxFreq); // band levels from 0 to 1, false without live audio
 private:
-	static float goertzel(const float* samples, unsigned count, float freq, float sampleRate);
-
 	unsigned _track = 0;
 	bool _isPaused = false;
 	std::vector<float> _window = std::vector<float>(RUNTIME_AUDIO_WINDOW, 0.0F);
 #ifdef TOPL_ENABLE_AUDIO
-	ma_engine _engine;
-	ma_sound _sound;
-	ma_decoder _decoder;
-	bool _isEngine = false, _isSound = false, _isDecoder = false;
-	float _sampleRate = 44100.0F;
+	SdTrack* _sdTrack = nullptr; // decodes for analysis and plays through the default output device
 #endif
 };
 
@@ -242,7 +241,7 @@ struct Runtime_Overlays {
 	Runtime_Overlays();
 	~Runtime_Overlays();
 
-	Geo_Billboard* getBoard(RUNTIME_Pane pane){ return boards[pane]; }
+	Geo_Board* getBoard(RUNTIME_Pane pane){ return boards[pane]; }
 	bool isReversed(RUNTIME_Pane pane) const { return pane == PANE_Camera || pane == PANE_Object || pane == PANE_Media; } // rows count right to left
 	unsigned short getCell(RUNTIME_Pane pane, unsigned item) const { return (isReversed(pane))? RUNTIME_PANE_ITEMS - 1 - item : item; } // also maps cells to items
 	static std::string getIconName(RUNTIME_Pane pane, unsigned item, bool isAlt = false); // alternate icons show a toggled state
@@ -256,7 +255,7 @@ struct Runtime_Overlays {
 	Geo_Listboard textureList = Geo_Listboard("runtime_textures", RUNTIME_PANE_ITEMS, &scenes[PANE_Textures]);
 	Geo_Crossboard mediaRow = Geo_Crossboard("runtime_media", RUNTIME_PANE_ITEMS, &scenes[PANE_Media]);
 	Geo_Paneboard timeline = Geo_Paneboard("runtime_timeline", &scenes[PANE_Timeline]);
-	Geo_Billboard* boards[PANE_COUNT] = { &cameraRow, &objectRow, &meshList, &textureList, &mediaRow, &timeline };
+	Geo_Board* boards[PANE_COUNT] = { &cameraRow, &objectRow, &meshList, &textureList, &mediaRow, &timeline };
 
 	Topl_UI_Style style;
 	Topl_Sampler_Button* buttons[PANE_Timeline][RUNTIME_PANE_ITEMS] = {}; // indexed by item, every pane except the timeline

@@ -8,107 +8,36 @@ static const unsigned foldOptions[3] = { 4, 6, 12 };
 
 static float clamp01(float x){ return (x < 0.0F)? 0.0F : (x > 1.0F)? 1.0F : x; }
 
-static float goertzel(const float* samples, unsigned count, float freq, float sampleRate){
-	float coeff = 2.0F * (float)cos(2.0 * MATH_PI * freq / sampleRate);
-	float s1 = 0.0F, s2 = 0.0F;
-	for(unsigned n = 0; n < count; n++){
-		float window = 0.5F - 0.5F * (float)cos(2.0 * MATH_PI * n / (count - 1)); // hann window
-		float s = samples[n] * window + coeff * s1 - s2;
-		s2 = s1; s1 = s;
-	}
-	float power = s1 * s1 + s2 * s2 - coeff * s1 * s2;
-	return (power > 0.0F)? (float)sqrt(power) / (count * 0.25F) : 0.0F;
-}
-
 // Capture
 
+Topl_Audiostream::~Topl_Audiostream(){
 #ifdef TOPL_ENABLE_AUDIO
-void Stream_Capture::onData(ma_device* device, void* output, const void* input, ma_uint32 frameCount){ // runs on the device thread
-	Stream_Capture* capture = (Stream_Capture*)device->pUserData;
-	const float* samples = (const float*)input;
-	if(capture == nullptr || samples == nullptr) return;
-
-	unsigned long long written = capture->_written.load(std::memory_order_relaxed);
-	for(ma_uint32 s = 0; s < frameCount; s++) capture->_ring[(size_t)((written + s) & (STREAM_RING_BUFFER - 1))] = samples[s];
-	capture->_written.store(written + frameCount, std::memory_order_release);
-	(void)output;
-}
-#endif
-
-unsigned Stream_Capture::getDeviceCount(){
-#ifdef TOPL_ENABLE_AUDIO
-	if(!_isContext) _isContext = ma_context_init(NULL, 0, NULL, &_context) == MA_SUCCESS;
-	if(!_isContext) return 0;
-	ma_device_info* playbackInfos = nullptr;
-	ma_uint32 playbackCount = 0;
-	if(ma_context_get_devices(&_context, &playbackInfos, &playbackCount, &_captureInfos, &_captureCount) != MA_SUCCESS) _captureCount = 0;
-	return _captureCount;
-#else
-	return 0;
+	SdStream_free(_stream); // stops the capture device
+	_stream = nullptr;
 #endif
 }
 
-std::string Stream_Capture::getDeviceName(unsigned deviceIndex){
+bool Topl_Audiostream::isCapturing() const {
 #ifdef TOPL_ENABLE_AUDIO
-	if(getDeviceCount() == 0) return "default device";
-	return std::string(_captureInfos[deviceIndex % _captureCount].name);
-#else
-	return "no audio support";
-#endif
-}
-
-bool Stream_Capture::start(STREAM_Source source, unsigned deviceIndex){
-#ifdef TOPL_ENABLE_AUDIO
-	stop();
-	if(source == STREAM_Synth) return false;
-	unsigned count = getDeviceCount();
-	if(!_isContext) return false;
-
-	ma_device_config config = ma_device_config_init((source == STREAM_Loopback)? ma_device_type_loopback : ma_device_type_capture);
-	config.capture.format = ma_format_f32;
-	config.capture.channels = 1; // miniaudio mixes the input down to mono
-	config.sampleRate = 0; // native rate of the device
-	config.dataCallback = onData;
-	config.pUserData = this;
-	if(source == STREAM_Microphone && count > 0) config.capture.pDeviceID = &_captureInfos[deviceIndex % count].id;
-
-	if(ma_device_init(&_context, &config, &_device) != MA_SUCCESS) return false;
-	_isDevice = true;
-	_sampleRate = (_device.sampleRate > 0)? (float)_device.sampleRate : 48000.0F;
-	_written.store(0);
-	if(ma_device_start(&_device) != MA_SUCCESS){ stop(); return false; }
-	return true;
+	return SdStream_isActive(_stream) != 0;
 #else
 	return false;
 #endif
 }
 
-void Stream_Capture::stop(){
-#ifdef TOPL_ENABLE_AUDIO
-	if(_isDevice) ma_device_uninit(&_device);
-#endif
-	_isDevice = false;
-}
-
-void Stream_Capture::close(){
-#ifdef TOPL_ENABLE_AUDIO
-	if(_isContext) ma_context_uninit(&_context);
-#endif
-	_isContext = false;
-}
-
-bool Stream_Capture::read(float* samples, unsigned count) const {
-	unsigned long long written = _written.load(std::memory_order_acquire);
-	if(!_isDevice || written == 0) return false;
-	for(unsigned s = 0; s < count; s++){
-		unsigned long long back = count - s; // samples before the newest one
-		samples[s] = (back <= written)? _ring[(size_t)((written - back) & (STREAM_RING_BUFFER - 1))] : 0.0F;
-	}
-	return true;
-}
-
 // Analysis
 
+#ifdef TOPL_ENABLE_AUDIO
+void Topl_Audiostream::analyze(double frameSecs){
+	bool isLive = isCapturing() && SdStream_read(_stream, _window.data(), STREAM_WINDOW);
+	if(isLive) SdBands_process(&_bands, _window.data(), STREAM_WINDOW, SdStream_getSampleRate(_stream), frameSecs); // levels sit above the noise floor of the room
+	else SdBands_synthesize(&_bands, elapsed, frameSecs);
+
+	for(unsigned b = 0; b < STREAM_BANDS; b++) _levels[b] = _bands.levels[b];
+	_loudness = _bands.loudness;
+	_beat = _bands.beat;
+}
+#else
 void Topl_Audiostream::synthesize(float* levels){
 	float t = (float)elapsed;
 	float beat = (float)pow(fabs(sin(t * MATH_PI * 2.0F * 0.9F)), 10.0F); // 108 bpm pulse
@@ -120,29 +49,12 @@ void Topl_Audiostream::synthesize(float* levels){
 	}
 }
 
-void Topl_Audiostream::analyze(double frameSecs){
+void Topl_Audiostream::analyze(double frameSecs){ // same smoothing and beat detection as SdBands, used without Soundscape
 	float dt = (float)frameSecs;
 	float raw[STREAM_BANDS];
-	bool isLive = _capture.isActive() && _capture.read(_window.data(), STREAM_WINDOW);
-
-	if(isLive){
-		double sum = 0.0;
-		for(unsigned s = 0; s < STREAM_WINDOW; s++) sum += _window[s] * _window[s];
-		float rms = (float)sqrt(sum / STREAM_WINDOW);
-		_loudness = clamp01((20.0F * (float)log10(rms + 1e-6F) + 60.0F) / 50.0F);
-
-		for(unsigned b = 0; b < STREAM_BANDS; b++){
-			float freq = STREAM_MIN_FREQ * (float)pow(STREAM_MAX_FREQ / STREAM_MIN_FREQ, (float)b / (STREAM_BANDS - 1)); // log spaced bands
-			float amp = goertzel(_window.data(), STREAM_WINDOW, freq, _capture.getSampleRate());
-			float level = clamp01((20.0F * (float)log10(amp + 1e-7F) + 70.0F) / 60.0F); // -70 dB to -10 dB
-			_floors[b] = (level < _floors[b])? level : _floors[b] + dt * 0.04F; // floor drops at once and rises slowly
-			raw[b] = clamp01((level - _floors[b]) * 2.5F); // rooms and microphones differ, so levels sit above the noise floor
-		}
-	} else {
-		synthesize(raw);
-		_loudness = 0.0F;
-		for(unsigned b = 0; b < STREAM_BANDS; b++) _loudness += raw[b] / STREAM_BANDS;
-	}
+	synthesize(raw);
+	_loudness = 0.0F;
+	for(unsigned b = 0; b < STREAM_BANDS; b++) _loudness += raw[b] / STREAM_BANDS;
 
 	float decay = (float)exp(-frameSecs * 6.0); // fast attack, smooth release
 	for(unsigned b = 0; b < STREAM_BANDS; b++) _levels[b] = (raw[b] > _levels[b] * decay)? raw[b] : _levels[b] * decay;
@@ -153,6 +65,7 @@ void Topl_Audiostream::analyze(double frameSecs){
 	if(bass > _bassAverage * 1.3F + 0.08F && _beatCooldown <= 0.0F){ _beat = 1.0F; _beatCooldown = 0.22F; }
 	_beat *= (float)exp(-frameSecs * 5.0);
 }
+#endif
 
 // Mandala
 
@@ -208,18 +121,24 @@ void Topl_Audiostream::arrange(double frameSecs){
 
 void Topl_Audiostream::setSource(STREAM_Source source){
 	_source = source;
-	bool isLive = (source != STREAM_Synth) && _capture.start(source, _deviceIndex);
-	if(source == STREAM_Synth) _capture.stop();
-	for(unsigned b = 0; b < STREAM_BANDS; b++) _floors[b] = 1.0F;
+#ifdef TOPL_ENABLE_AUDIO
+	bool isLive = SdStream_start(_stream, (SD_StreamSource)source, _deviceIndex) != 0; // stops the previous device, the synthesized stream captures nothing
+	SdBands_setAdaptive(&_bands, 1); // noise floors start over for the new source
+#else
+	bool isLive = false;
+#endif
 
 	if(isLive){
 		std::cout << "Streaming from " << sourceNames[source];
-		if(source == STREAM_Microphone) std::cout << ": " << _capture.getDeviceName(_deviceIndex);
-		std::cout << " at " << (int)_capture.getSampleRate() << " Hz" << std::endl;
+#ifdef TOPL_ENABLE_AUDIO
+		if(source == STREAM_Microphone) std::cout << ": " << SdStream_getDeviceName(_stream, _deviceIndex);
+		std::cout << " at " << (int)SdStream_getSampleRate(_stream) << " Hz";
+#endif
+		std::cout << std::endl;
 	} else {
 		if(source != STREAM_Synth){
 			std::cout << sourceNames[source] << " is unavailable";
-			if(!_capture.isActive() && source == STREAM_Loopback) std::cout << " (loopback needs WASAPI on Windows)";
+			if(source == STREAM_Loopback) std::cout << " (loopback needs WASAPI on Windows)";
 #ifndef TOPL_ENABLE_AUDIO
 			std::cout << " (enable SUPPORT_AUDIO)";
 #endif
@@ -235,6 +154,11 @@ void Topl_Audiostream::init(){
 	setEnvironment(2); // starry night
 	fps.isFlying = true;
 	setStart(Vec3f({ 0.0F, 0.0F, -22.0F }), 0.0F, 0.0F);
+#ifdef TOPL_ENABLE_AUDIO
+	if(_stream == nullptr) _stream = SdStream_alloc();
+	SdBands_init(&_bands, STREAM_BANDS, STREAM_MIN_FREQ, STREAM_MAX_FREQ);
+	SdBands_setAdaptive(&_bands, 1); // levels from -70 dB to -10 dB above a noise floor, rooms and microphones differ
+#endif
 
 	unsigned start = 0;
 	for(unsigned r = 0; r < STREAM_RINGS; r++){
@@ -265,7 +189,11 @@ void Topl_Audiostream::onPress(RUNTIME_Key key){
 	switch(key){
 		case KEY_1: setSource(STREAM_Microphone); break;
 		case KEY_2: {
-			unsigned count = _capture.getDeviceCount();
+#ifdef TOPL_ENABLE_AUDIO
+			unsigned count = SdStream_getDeviceCount(_stream);
+#else
+			unsigned count = 0;
+#endif
 			_deviceIndex = (count > 0)? (_deviceIndex + 1) % count : 0;
 			setSource(STREAM_Microphone);
 			break;

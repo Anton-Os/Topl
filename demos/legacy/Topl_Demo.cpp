@@ -54,7 +54,7 @@ void Topl_Demo::_overlayCallback(MOUSE_Event event, Geo_Actor* actor){
     static Vec3f pivot = *Topl_Demo::camera.getRot();
 
     std::pair<float, float> tracerPathDiff = Platform::mouseControl.getLastPathDiff();
-    Geo_Billboard* billboard = nullptr;
+    Geo_Board* billboard = nullptr;
     for(unsigned o = 0; o < PROGRAM_BILLBOARDS; o++) 
         if(actor->getName().find(_overlays.billboards[o]->getPrefix()) != std::string::npos){
             std::cout << "Selected billboard at index " << std::to_string(o) << std::endl;
