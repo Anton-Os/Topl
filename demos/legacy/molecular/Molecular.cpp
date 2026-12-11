@@ -2,28 +2,33 @@
 
 static unsigned sculptIndex = 0;
 
+static bool isLinesDrawn = true;
+
 void Molecular_Demo::onAnyKey(keyboard_t key){
     Topl_Light* targetLight;
     if((Topl_Demo::shaderMode / 10) % 3 == 0) targetLight = &skyLight;
     else if((Topl_Demo::shaderMode / 10) % 3 == 1) targetLight = &flashLight;
     else targetLight = &lampLight;
 
-    if (tolower(key) == 'w' || tolower(key) == 'a' || tolower(key) == 's' || tolower(key) == 'd') 
+    if (tolower(key) == 'w' || tolower(key) == 'a' || tolower(key) == 's' || tolower(key) == 'd') {
         for (unsigned m = 0; m < 3; m++)
             for (unsigned c = 0; c < MOLECULAR_CONSTRUCTS; c++)
-                if(sculptIndex == c)
+                if (sculptIndex == c)
                     switch (tolower(key)) {
-                        case 'w': constructs[m][c].addForce(Vec3f({ 0.0F, MOLECULAR_FORCE, 0.0F })); break;
-                        case 'a': constructs[m][c].addForce(Vec3f({ -MOLECULAR_FORCE, 0.0F, 0.0F })); break;
-                        case 's': constructs[m][c].addForce(Vec3f({ 0.0F, -MOLECULAR_FORCE, 0.0F })); break;
-                        case 'd': constructs[m][c].addForce(Vec3f({ MOLECULAR_FORCE, 0.0F, 0.0F })); break;
+                    case 'w': constructs[m][c].addForce(Vec3f({ 0.0F, MOLECULAR_FORCE, 0.0F })); break;
+                    case 'a': constructs[m][c].addForce(Vec3f({ -MOLECULAR_FORCE, 0.0F, 0.0F })); break;
+                    case 's': constructs[m][c].addForce(Vec3f({ 0.0F, -MOLECULAR_FORCE, 0.0F })); break;
+                    case 'd': constructs[m][c].addForce(Vec3f({ MOLECULAR_FORCE, 0.0F, 0.0F })); break;
+                    default: continue;
                     }
+    }
     else if (tolower(key) == 'j') targetLight->pos = targetLight->pos + Vec3f({ 0.1F, 0.0F, 0.0F });
     else if(tolower(key) == 'b') targetLight->pos = targetLight->pos + Vec3f({ -0.1F, 0.0F, 0.0F });
     else if(tolower(key) == 'k') targetLight->pos = targetLight->pos + Vec3f({ 0.0F, 0.1F, 0.0F });
     else if(tolower(key) == 'n') targetLight->pos = targetLight->pos + Vec3f({ 0.0F, -0.1F, 0.0F });
     else if(tolower(key) == 'l') targetLight->pos = targetLight->pos + Vec3f({ 0.0F, 0.0F, 0.1F });
     else if(tolower(key) == 'm') targetLight->pos = targetLight->pos + Vec3f({ 0.0F, 0.0F, -0.1F });
+    else if (key == 188) isLinesDrawn = !isLinesDrawn; // comma
 
     if((Topl_Demo::shaderMode / 10) % 3 == 0) _beamsVShader.setLight(LIGHT_Sky, *targetLight);
     else if((Topl_Demo::shaderMode / 10) % 3 == 1) _beamsVShader.setLight(LIGHT_Flash, *targetLight);
@@ -77,9 +82,11 @@ void Molecular_Demo::loop(double frameTime){
                     float size = 1.0F + sin((float)(totalTime * 0.000002F + o - c)) * 0.5F;
                     actor->setSize({ size, size, size });
                 }
-                _renderer->update(actor);
-                _renderer->draw(actor);
-                for (unsigned t = 0; t < 4; t++) { // multiple draw calls for larger scene
+                if (actor->getMesh()->drawMode != DRAW_Lines || isLinesDrawn) {
+                    _renderer->update(actor);
+                    _renderer->draw(actor);
+                }
+                for (unsigned t = 0; t < 4; t++) if (actor->getMesh()->drawMode != DRAW_Lines || isLinesDrawn) { // multiple draw calls for larger scene
                     actor->setPos(actorPos + Vec3f({ (t % 2 == 0)? 1.0F : -1.0F, (t % 2 == 1)? 1.0F : -1.0F, 0.0F }));
                     _renderer->update(actor);
                     _renderer->draw(actor);
